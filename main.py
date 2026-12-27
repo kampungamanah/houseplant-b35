@@ -144,6 +144,14 @@ def main():
     assert "\n" not in winner["text"], "winner must be one line"
     assert winner["text"].count(".") == 1, "winner must be one sentence"
     assert "http" not in winner["text"] and "@" not in winner["text"]
+    # README consistency: the quoted winning line must match the computed
+    # winner, so a scoring tweak can never silently stale the README.
+    _readme = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "README.md")
+    if os.path.exists(_readme):
+        with open(_readme, encoding="utf-8") as _f:
+            assert winner["text"] in _f.read(), \
+                "README winning line does not match computed winner"
 
     out_dir = "/output"
     try:
