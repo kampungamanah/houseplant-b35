@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""One-sentence houseplant excuse: draft, score auditable axes, write winner.
+"""Pick a single-sentence excuse spoken by a houseplant that died alone.
 
-Brief: the excuse a houseplant gives its owner for dying while the owner
-was on holiday. Petty / wounded / absurdly dignified, first person, one
-sentence, no links, names, or personal details. Kit gate: UTF-8 text of
-1-200 characters at /output/entry.txt.
+The task asks what a plant might say to an owner returning from a
+holiday. The voice should feel aggrieved and faintly grand, stay in
+the first person, and fit in one sentence without links, names, or
+private details. The delivery gate is UTF-8 text between 1 and 200
+characters, written to /output/entry.txt.
 
-Winner-study target applied here: <=75 chars, >=3 concrete specifics,
-contrast / punchline in the final clause, first-person plant voice.
+Studying earlier winners suggested a tighter shape: no more than 75
+characters, at least three tangible details, and a turn or punch
+saved for the closing clause.
 """
 import os
 import re
 
-CAP = 200          # kit gate cap, characters
-TARGET_LEN = 75    # winner-study target
+CAP = 200          # hard ceiling from the kit, in characters
+TARGET_LEN = 75    # softer ceiling suggested by past winners
 
 CANDIDATES = [
     "You holidayed 9 days; I got 0 water, 1 closed blind, and died of spite.",
@@ -35,7 +37,7 @@ CANDIDATES = [
     "You came home tanned on day 9; I had been beige, dry, and dead since day 6.",
 ]
 
-# Concrete, countable things a judge can picture: numbers plus named objects.
+# Tangible nouns a reader can picture at once, counted beside numerals.
 OBJECTS = {
     "blind", "postcard", "beach", "photos", "windowsill", "cat", "fish",
     "pot", "ice", "cube", "radiator", "sunscreen", "swimsuit", "snacks",
@@ -51,8 +53,9 @@ DEATH = ["died", "die", "death", "wilted", "dry", "water", "gave up",
 PUNCH = ["spite", "divorce", "politely", "dramatic", "permanently",
          "quietly", "envy", "resigned", "quit", "protest", "beige"]
 
-# How many candidates use each object: fresh objects beat repeated props
-# (the first run tied two "closed blind" lines, so novelty now counts).
+# Tally how often each pictured noun recurs across the pool. A prop
+# used by many drafts feels stale; rarer props earn a freshness bonus
+# later, which also broke an earlier tie between closed-blind lines.
 from collections import Counter
 _POOL_OBJECTS = Counter()
 for _c in CANDIDATES:
@@ -61,7 +64,7 @@ for _c in CANDIDATES:
 
 
 def specifics(text):
-    low = " " + text.lower() + " "
+    # Numerals and pictured nouns together form the countable detail.
     numbers = re.findall(r"\d+", text)
     words = re.findall(r"[a-z']+", text.lower())
     objects = sorted({w for w in words if w in OBJECTS})
@@ -73,8 +76,9 @@ def score(text):
     numbers, objects = specifics(text)
     n_specifics = len(numbers) + len(objects)
 
-    # Length: denser is better inside the <=75 target (the kit tie-break
-    # also favours smaller text), steep fall past the target.
+    # Brevity: inside the 75-character aim, compact lines score best
+    # (smaller text also helps any size tie-break); beyond it, points
+    # fall away quickly.
     if len(text) <= TARGET_LEN:
         length_pts = 24 - max(0, len(text) - 60) * 0.3 \
             - max(0, 50 - len(text)) * 0.2
@@ -82,7 +86,8 @@ def score(text):
         length_pts = max(0.0, 19.5 - (len(text) - TARGET_LEN) * 1.2)
 
     specifics_pts = min(n_specifics, 6) * 5
-    # Contrast pivot, worth more when it sits in the back half of the line.
+    # A hinge word or mark earns more when it lands in the back half,
+    # so the contrast arrives late rather than up front.
     pivot_pts = 0.0
     for p in PIVOTS:
         idx = text.rfind(p)
@@ -91,14 +96,14 @@ def score(text):
     voice_pts = 10 if any(v in low for v in VOICE) else 0
     brief_pts = (6 if any(h in low for h in HOLIDAY) else 0) + \
                 (6 if any(d in low for d in DEATH) else 0)
-    # Punch word in the final clause, not buried mid-line.
+    # The sting should sit in the closing third, not get buried midway.
     tail = text[len(text) * 2 // 3:].lower()
     punch_pts = 10 if any(p in tail for p in PUNCH) else 0
-    # One clean sentence only.
+    # Exactly one sentence, ending with its full stop.
     sentence_pts = 6 if text.count(".") == 1 and text.endswith(".") else 0
-    # Direct address: the plant is pleading with its owner, not narrating.
+    # Speaking straight to the owner beats narrating about them.
     address_pts = 4 if re.search(r"\byou(r)?\b", low) else 0
-    # Novelty: objects few other candidates use are fresher specifics.
+    # Freshness: pictured nouns shared by few rivals count for more.
     novelty_pts = round(sum(1.5 for o in objects
                             if _POOL_OBJECTS[o] <= 3), 1)
     novelty_pts = min(novelty_pts, 6.0)
@@ -136,7 +141,8 @@ def main():
         print(f"  {k}: {winner[k]}")
     print(f"  runner-up total: {runner['total']} ({runner['text']})")
 
-    # Gates: kit cap, winner-study target, strict untied winner, one line.
+    # Final checks: kit ceiling, winner-study aim, an outright winner
+    # with no tie, and a single line forming a single sentence.
     assert winner["total"] > runner["total"], "winner must be untied"
     assert 1 <= winner["len"] <= CAP, "outside kit cap 1-200"
     assert winner["len"] <= TARGET_LEN, "winner over 75-char target"
@@ -144,8 +150,8 @@ def main():
     assert "\n" not in winner["text"], "winner must be one line"
     assert winner["text"].count(".") == 1, "winner must be one sentence"
     assert "http" not in winner["text"] and "@" not in winner["text"]
-    # README consistency: the quoted winning line must match the computed
-    # winner, so a scoring tweak can never silently stale the README.
+    # Guard against drift between code and docs: the line quoted in
+    # the README has to be the line this scoring actually selects.
     _readme = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "README.md")
     if os.path.exists(_readme):
